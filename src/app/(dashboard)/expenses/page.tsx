@@ -99,6 +99,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                     {e.status === "pending" && p.includes("expenses.approve") && (<>
                       <form action={expenseStatusAction}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="status" value="approved" /><button className="text-xs font-medium text-ok hover:underline">Valider</button></form>
                       <form action={expenseStatusAction}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="status" value="rejected" /><button className="text-xs font-medium text-warn hover:underline">Refuser</button></form></>)}
+                    {e.status === "pending" && p.includes("expenses.edit") && <Link href={`/expenses/${e.id}/edit`} className="text-xs font-medium text-brand hover:underline">Modifier</Link>}
                     {e.status !== "approved" && p.includes("expenses.delete") && <form action={deleteExpenseAction}><input type="hidden" name="id" value={e.id} /><button className="text-xs font-medium text-danger hover:underline">Supprimer</button></form>}
                   </div>
                 </td>

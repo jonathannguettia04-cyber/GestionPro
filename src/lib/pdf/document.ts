@@ -1,5 +1,6 @@
 import { PDFDocument, PDFFont, StandardFonts, rgb } from "pdf-lib";
 import { formatDate, formatMoney } from "@/lib/format";
+import type { PdfLogo } from "./logo";
 
 export type PdfDoc = {
   kind: "quote" | "invoice";
@@ -13,6 +14,7 @@ export type PdfDoc = {
   items: { description: string; quantity: number; unit: string; unit_price: number; discount_rate: number; tax_rate: number; line_subtotal: number }[];
   totals: { subtotal: number; discount: number; tax: number; total: number; paid?: number };
   notes?: string | null;
+  logo?: PdfLogo;
 };
 
 const NIGHT = rgb(0.078, 0.169, 0.29);
@@ -41,8 +43,18 @@ export async function buildDocumentPdf(d: PdfDoc): Promise<Uint8Array> {
   };
 
   page.drawRectangle({ x: 0, y: H - 78, width: W, height: 78, color: NIGHT });
-  text(d.org.name, M, H - 40, { size: 17, f: bold, color: rgb(1, 1, 1) });
-  text([d.org.phone, d.org.email].filter(Boolean).join("  ·  "), M, H - 58, { size: 8.5, color: rgb(0.8, 0.85, 0.95) });
+  let tx = M;
+  if (d.logo) {
+    try {
+      const img = d.logo.type === "png" ? await pdf.embedPng(d.logo.bytes) : await pdf.embedJpg(d.logo.bytes);
+      const s = Math.min(150 / img.width, 52 / img.height), w = img.width * s, h = img.height * s;
+      page.drawRectangle({ x: M, y: H - 78 + (78 - (h + 10)) / 2, width: w + 12, height: h + 10, color: rgb(1, 1, 1) }); // fond blanc : lisible sur la bande foncée
+      page.drawImage(img, { x: M + 6, y: H - 78 + (78 - h) / 2, width: w, height: h });
+      tx = M + w + 12 + 14;
+    } catch (e) { console.error("[pdf] logo non intégré", e); }
+  }
+  text(d.org.name, tx, H - 40, { size: 17, f: bold, color: rgb(1, 1, 1) });
+  text([d.org.phone, d.org.email].filter(Boolean).join("  ·  "), tx, H - 58, { size: 8.5, color: rgb(0.8, 0.85, 0.95) });
   text(d.kind === "quote" ? "DEVIS" : "FACTURE", W - M, H - 40, { size: 17, f: bold, color: rgb(1, 1, 1), right: true });
   text(d.number, W - M, H - 58, { size: 10, color: rgb(0.8, 0.85, 0.95), right: true });
 

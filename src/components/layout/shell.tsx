@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Banknote, Building2, ChevronsLeft, ChevronsRight, FileText, LayoutDashboard, LogOut, Menu, Package, Receipt, ShieldCheck, UserRound, Users, Wallet, X } from "lucide-react";
+import { Banknote, Building2, ChevronsLeft, ChevronsRight, FileText, LayoutDashboard, LogOut, Menu, Package, Receipt, Settings, ShieldCheck, UserRound, Users, Wallet, X } from "lucide-react";
 import clsx from "clsx";
 import { signOutAction } from "@/lib/auth/actions";
 import { switchOrganizationAction } from "@/lib/auth/org-actions";
@@ -13,6 +13,7 @@ const NAV = [
   { label: "Tableau de bord", icon: LayoutDashboard, href: "/dashboard" },
   { label: "Départements", icon: Building2, href: "/departments", perm: "departments.view" },
   { label: "Collaborateurs", icon: Users, href: "/employees", perm: "employees.view" },
+  { label: "Entreprise", icon: Settings, href: "/settings/company", perm: "settings.manage" },
   { label: "Permissions", icon: ShieldCheck, href: "/settings/permissions", perm: "permissions.manage" },
   { label: "Clients", icon: UserRound, href: "/clients", perm: "clients.view" },
   { label: "Produits et services", icon: Package, href: "/products", perm: "catalog.view" },

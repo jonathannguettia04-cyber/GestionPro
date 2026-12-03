@@ -1,4 +1,5 @@
 import { buildDocumentPdf } from "@/lib/pdf/document";
+import { loadOrgLogo } from "@/lib/pdf/logo";
 import { forbidden, notFoundResponse, pdfResponse } from "@/lib/pdf/response";
 import { getSessionContext } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -14,9 +15,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const [{ data: items }, { data: client }, { data: org }] = await Promise.all([
     supabase.from("quote_items").select("*").eq("quote_id", id).order("position"),
     supabase.from("clients").select("name, email, phone, address").eq("id", q.client_id).maybeSingle(),
-    supabase.from("organizations").select("name, address, phone, email").eq("id", ctx.organization.id).maybeSingle(),
+    supabase.from("organizations").select("name, address, phone, email, logo_path").eq("id", ctx.organization.id).maybeSingle(),
   ]);
+  const logo = await loadOrgLogo(supabase, org?.logo_path);
   const bytes = await buildDocumentPdf({
+    logo,
     kind: "quote", number: q.number, currency: ctx.organization.currency, org: org ?? { name: ctx.organization.name }, client: client ?? { name: "—" },
     issueDate: q.issue_date, secondDateLabel: "Valable jusqu'au", secondDate: q.valid_until,
     items: (items ?? []).map((i: any) => ({ description: i.description, quantity: Number(i.quantity), unit: i.unit, unit_price: Number(i.unit_price),

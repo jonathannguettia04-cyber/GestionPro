@@ -44,6 +44,47 @@ export async function createExpenseAction(formData: FormData) {
   flashRedirect("/expenses", "ok", "Dépense enregistrée, en attente de validation.");
 }
 
+export async function updateExpenseAction(formData: FormData) {
+  const ctx = await requireContext();
+  const id = String(formData.get("id") ?? "");
+  const back = `/expenses/${id}/edit`;
+  if (!uuid.safeParse(id).success) flashRedirect("/expenses", "err", "Demande invalide.");
+  const parsed = z.object({
+    category: z.string().trim().min(1, "Choisissez une catégorie.").max(60),
+    description: z.string().trim().max(500),
+    amount: z.coerce.number({ invalid_type_error: "Montant invalide." }).positive("Le montant doit être positif.").max(1e12),
+    expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide."),
+  }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) flashRedirect("/expenses", "err", parsed.error.issues[0].message);
+
+  const file = formData.get("receipt");
+  const hasFile = file instanceof File && file.size > 0;
+  if (hasFile && !RECEIPT_TYPES[file.type]) flashRedirect("/expenses", "err", "Justificatif : PNG, JPEG, WebP ou PDF uniquement.");
+  if (hasFile && file.size > 5 * 1024 * 1024) flashRedirect("/expenses", "err", "Justificatif : 5 Mo maximum.");
+
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("expenses").select("receipt_path").eq("id", id).eq("organization_id", ctx.organization.id).maybeSingle();
+  let newPath: string | null = null;
+  if (hasFile) {
+    newPath = `${ctx.organization.id}/${crypto.randomUUID()}.${RECEIPT_TYPES[file.type]}`;
+    const up = await supabase.storage.from("expense-receipts").upload(newPath, file, { contentType: file.type });
+    if (up.error) flashRedirect("/expenses", "err", "Le justificatif n'a pas pu être envoyé. La dépense n'a pas été modifiée.");
+  }
+  const dept = String(formData.get("department") ?? "");
+  const resp = String(formData.get("responsible") ?? "");
+  const { data, error } = await supabase.from("expenses").update({
+    category: parsed.data!.category, description: parsed.data!.description || null, amount: parsed.data!.amount, expense_date: parsed.data!.expense_date,
+    department_id: uuid.safeParse(dept).success ? dept : null, responsible_membership_id: uuid.safeParse(resp).success ? resp : null,
+    ...(newPath ? { receipt_path: newPath } : {}),
+  }).eq("id", id).eq("organization_id", ctx.organization.id).select("id");
+  if (error || !data?.length) {
+    if (newPath) await supabase.storage.from("expense-receipts").remove([newPath]);
+    flashRedirect("/expenses", "err", error ? dbMessage(error, "Modification impossible.") : "Modification impossible : seule une dépense en attente peut être modifiée.");
+  }
+  if (newPath && before?.receipt_path) await supabase.storage.from("expense-receipts").remove([before.receipt_path]);
+  flashRedirect("/expenses", "ok", "Dépense modifiée.");
+}
+
 export async function expenseStatusAction(formData: FormData) {
   await requireContext();
   const id = String(formData.get("id") ?? "");
