@@ -8,13 +8,15 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Factures" };
 
-export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ status?: string; ok?: string; err?: string }> }) {
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ status?: string; archived?: string; ok?: string; err?: string }> }) {
   const sp = await searchParams;
   const ctx = await requirePermission("invoices.view");
   const supabase = await createClient();
   const orgId = ctx.organization.id;
   const status = sp.status && INVOICE_STATUS[sp.status] ? sp.status : "";
-  let q = supabase.from("invoices").select("id, number, client_id, status, due_date, total, amount_paid").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(200);
+  const showArchived = sp.archived === "1";
+  let q = supabase.from("invoices").select("id, number, client_id, status, due_date, total, amount_paid, archived_at").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(200);
+  q = showArchived ? q.not("archived_at", "is", null) : q.is("archived_at", null);
   if (status) q = q.eq("status", status);
   const [{ data: invoices }, { data: clients }] = await Promise.all([q, supabase.from("clients").select("id, name").eq("organization_id", orgId)]);
   const cname = new Map((clients ?? []).map((c: any) => [c.id, c.name]));
@@ -29,10 +31,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       </div>
       <nav className="flex flex-wrap gap-2" aria-label="Filtrer par statut">
         {[["", "Toutes"], ...Object.entries(INVOICE_STATUS).map(([k, v]) => [k, v.label])].map(([k, l]) => (
-          <Link key={k} href={k ? `/invoices?status=${k}` : "/invoices"} aria-current={k === status ? "page" : undefined}
+          <Link key={k} href={k ? `/invoices?status=${k}${showArchived ? "&archived=1" : ""}` : showArchived ? "/invoices?archived=1" : "/invoices"} aria-current={k === status ? "page" : undefined}
             className={`rounded-lg px-3 py-1.5 text-sm ${k === status ? "bg-night text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{l}</Link>
         ))}
       </nav>
+      <p className="text-sm text-slate-600">{showArchived ? "Factures archivées." : "Les factures archivées sont masquées."} <Link href={showArchived ? "/invoices" : "/invoices?archived=1"} className="text-brand hover:underline">{showArchived ? "Retour aux factures" : "Voir les archivées"}</Link></p>
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full min-w-[44rem] text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600"><tr>

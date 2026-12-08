@@ -56,3 +56,24 @@ export async function recordPaymentAction(formData: FormData) {
   if (error) flashRedirect(`/invoices/${id}`, "err", dbMessage(error, "Paiement impossible."));
   flashRedirect(`/invoices/${id}`, "ok", "Paiement enregistré.");
 }
+
+export async function deleteInvoiceAction(formData: FormData) {
+  await requireContext();
+  const id = String(formData.get("id") ?? "");
+  if (!uuid.safeParse(id).success) flashRedirect("/invoices", "err", "Demande invalide.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_invoice", { p_invoice: id });
+  if (error) flashRedirect(`/invoices/${id}`, "err", dbMessage(error, "Suppression impossible."));
+  flashRedirect("/invoices", "ok", "Facture supprimée définitivement.");
+}
+
+export async function archiveInvoiceAction(formData: FormData) {
+  await requireContext();
+  const id = String(formData.get("id") ?? "");
+  const archived = formData.get("archived") === "1";
+  if (!uuid.safeParse(id).success) flashRedirect("/invoices", "err", "Demande invalide.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("archive_invoice", { p_invoice: id, p_archived: archived });
+  if (error) flashRedirect(`/invoices/${id}`, "err", dbMessage(error, "Opération impossible."));
+  flashRedirect(archived ? "/invoices" : `/invoices/${id}`, "ok", archived ? "Facture archivée." : "Facture désarchivée.");
+}

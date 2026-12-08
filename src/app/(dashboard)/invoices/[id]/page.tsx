@@ -6,7 +6,7 @@ import { requirePermission } from "@/lib/auth/guard";
 import { INVOICE_STATUS, PAYMENT_METHODS } from "@/lib/commercial/labels";
 import { formatDate, formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import { invoiceActionForm, recordPaymentAction } from "../actions";
+import { archiveInvoiceAction, deleteInvoiceAction, invoiceActionForm, recordPaymentAction } from "../actions";
 
 const btn = "rounded-lg px-4 py-2 text-sm font-semibold";
 const field = "w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
@@ -92,6 +92,27 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <input name="reference" placeholder="Référence" maxLength={100} aria-label="Référence" className={field} />
               <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="is_deposit" className="accent-brand" />Acompte</label>
               <div className="sm:col-span-4"><button className={`${btn} bg-brand text-white hover:bg-brand-dark`}>Enregistrer le paiement</button></div>
+            </form>
+          )}
+        </section>
+      )}
+      {inv.status === "cancelled" && p.includes("invoices.delete") && (
+        <section className="no-print rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="text-sm font-semibold">Facture annulée</h2>
+          {!inv.number ? (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-sm text-danger">Supprimer définitivement…</summary>
+              <form action={deleteInvoiceAction} className="mt-3 space-y-3">
+                <input type="hidden" name="id" value={id} />
+                <p className="text-sm text-slate-600">Cette facture n'a jamais été numérotée : sa suppression ne crée aucun trou dans votre suite de numéros. Action irréversible.</p>
+                <button className={`${btn} bg-danger text-white`}>Oui, supprimer cette facture</button>
+              </form>
+            </details>
+          ) : (
+            <form action={archiveInvoiceAction} className="mt-2 space-y-3">
+              <input type="hidden" name="id" value={id} /><input type="hidden" name="archived" value={inv.archived_at ? "0" : "1"} />
+              <p className="text-sm text-slate-600">Cette facture porte le numéro {inv.number} : elle ne peut pas être supprimée (la suite des numéros doit rester continue et la pièce doit être conservée). Vous pouvez la {inv.archived_at ? "remettre dans la liste" : "masquer de la liste"}.</p>
+              <button className={`${btn} bg-white ring-1 ring-slate-300 hover:bg-slate-50`}>{inv.archived_at ? "Désarchiver" : "Archiver"}</button>
             </form>
           )}
         </section>
